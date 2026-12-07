@@ -31,10 +31,17 @@ Copy `.env.example` to `.env` in the project root and configure
 project. Keep `.env` private; the API key belongs only in the backend
 environment. Restart the backend after changing these values.
 
-The event investigation page can start a Gemini analysis for a saved
-detection. Investigation routes do not require an access token and are
-intended only for local use. Bind the development server to `127.0.0.1`; do
-not expose this demo API to a network or use it in production.
+The event investigation page can start a Gemini analysis for each saved
+detection. Select **Investigate with Gemini** in the **LLM Investigation
+Report** section; completed reports are saved and reused when the event is
+opened again. The Gemini SDK makes one bounded retry for transient failures.
+If the configured model returns HTTP 503, the backend tries
+`gemini-3.6-flash`; the saved report shows which model completed it. If both
+models remain unavailable, retry the failed report from the same detection.
+Investigations interrupted by an API restart are marked failed on startup and
+can also be retried. Investigation routes do not require an access token and
+are intended only for local use. Bind the development server to `127.0.0.1`;
+do not expose this demo API to a network or use it in production.
 
 The backend sends a bounded, sanitized allowlist of incident fields and linked
 event summaries. It excludes `sim_label`, headers and request bodies, strips

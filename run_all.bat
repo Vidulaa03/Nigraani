@@ -48,9 +48,21 @@ exit /b 1
 :api_ready
 echo API is ready at http://127.0.0.1:8000
 
+curl.exe -fsS --max-time 3 http://127.0.0.1:8000/openapi.json | findstr.exe /c:"/api/incidents/{detection_id}/investigate" >nul
+if errorlevel 1 goto api_stale
+
 start "NIGRAANI Analyzer" "%ComSpec%" /k ""%PYTHON%" -m backend.analyzer"
 
 echo Started the analyzer after confirming the API is ready.
 echo The analyzer allows only one running instance per database.
 echo API docs: http://127.0.0.1:8000/docs
 endlocal
+exit /b 0
+
+:api_stale
+echo The API on port 8000 is running, but it does not expose the Gemini investigation route.
+echo Stop the existing API terminal with Ctrl+C, then run run_all.bat again.
+echo The current route should appear in http://127.0.0.1:8000/openapi.json as:
+echo   /api/incidents/{detection_id}/investigate
+endlocal
+exit /b 1

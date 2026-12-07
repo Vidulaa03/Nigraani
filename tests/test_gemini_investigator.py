@@ -114,6 +114,7 @@ def test_provider_call_uses_sanitized_evidence_and_validates_report(
     setattr(fake_genai, "Client", FakeClient)
     fake_types = types.ModuleType("google.genai.types")
     setattr(fake_types, "HttpOptions", lambda **_kwargs: _kwargs)
+    setattr(fake_types, "HttpRetryOptions", lambda **_kwargs: _kwargs)
     setattr(
         fake_types,
         "GenerateContentConfig",
@@ -134,6 +135,7 @@ def test_provider_call_uses_sanitized_evidence_and_validates_report(
     assert validated.severity == "high"
     assert calls["client"]["api_key"] == "test-api-key"
     assert calls["client"]["http_options"]["timeout"] == 120_000
+    assert calls["client"]["http_options"]["retry_options"]["attempts"] == 2
     assert "sim_label" not in calls["request"]["contents"]
     assert "private-value" not in calls["request"]["contents"]
     assert (
@@ -161,6 +163,7 @@ def test_provider_report_with_extra_fields_is_rejected(monkeypatch):
     setattr(fake_genai, "Client", FakeClient)
     fake_types = types.ModuleType("google.genai.types")
     setattr(fake_types, "HttpOptions", lambda **_kwargs: _kwargs)
+    setattr(fake_types, "HttpRetryOptions", lambda **_kwargs: _kwargs)
     setattr(
         fake_types,
         "GenerateContentConfig",
@@ -178,7 +181,7 @@ def test_provider_report_with_extra_fields_is_rejected(monkeypatch):
         investigator.investigate_incident(_evidence())
 
 
-def test_provider_5xx_error_has_safe_retryable_code(monkeypatch):
+def test_provider_5xx_error_has_safe_code(monkeypatch):
     class FakeServerError(Exception):
         code = 504
 
@@ -193,6 +196,7 @@ def test_provider_5xx_error_has_safe_retryable_code(monkeypatch):
     setattr(fake_genai, "Client", FakeClient)
     fake_types = types.ModuleType("google.genai.types")
     setattr(fake_types, "HttpOptions", lambda **_kwargs: _kwargs)
+    setattr(fake_types, "HttpRetryOptions", lambda **_kwargs: _kwargs)
     setattr(
         fake_types,
         "GenerateContentConfig",
@@ -211,3 +215,80 @@ def test_provider_5xx_error_has_safe_retryable_code(monkeypatch):
 
     assert error.value.error_code == "gemini_provider_504"
     assert "provider detail" not in str(error.value)
+
+
+def test_provider_503_uses_fallback_model(monkeypatch):
+    calls = []
+    report = {
+        "incident_summary": "A request triggered a rate detector.",
+        "likely_attack_type": "API rate spike",
+        "severity": "medium",
+        "evidence": [],
+        "confidence": 70,
+        "recommended_actions": ["Review the request volume."],
+        "limitations": ["Only linked events were available."],
+    }
+
+    class FakeUnavailable(Exception):
+        code = 503
+
+    class FakeClient:
+        def __init__(self, **_kwargs):
+            self.models = self
+
+        def generate_content(self, *, model, **_kwargs):
+            calls.append(model)
+            if model == "test-model":
+                raise FakeUnavailable("provider temporarily unavailable")
+            return types.SimpleNamespace(text=json.dumps(report))
+
+    fake_genai = types.ModuleType("google.genai")
+    setattr(fake_genai, "Client", FakeClient)
+    fake_types = types.ModuleType("google.genai.types")
+    setattr(fake_types, "HttpOptions", lambda **_kwargs: _kwargs)
+    setattr(fake_types, "HttpRetryOptions", lambda **_kwargs: _kwargs)
+    setattr(fake_types, "GenerateContentConfig", lambda **_kwargs: _kwargs)
+    fake_google = types.ModuleType("google")
+    setattr(fake_google, "genai", fake_genai)
+    monkeypatch.setitem(sys.modules, "google", fake_google)
+    monkeypatch.setitem(sys.modules, "google.genai", fake_genai)
+    monkeypatch.setitem(sys.modules, "google.genai.types", fake_types)
+    monkeypatch.setenv("GEMINI_API_KEY", "test-api-key")
+    monkeypatch.setenv("GEMINI_MODEL", "test-model")
+
+    validated, model = investigator.investigate_incident(_evidence())
+
+    assert model == "gemini-3.6-flash"
+    assert validated.severity == "medium"
+    assert calls == ["test-model", "gemini-3.6-flash"]
+
+
+def test_provider_fallback_error_keeps_safe_status_code(monkeypatch):
+    class FakeUnavailable(Exception):
+        code = 503
+
+    class FakeClient:
+        def __init__(self, **_kwargs):
+            self.models = self
+
+        def generate_content(self, **_kwargs):
+            raise FakeUnavailable("provider temporarily unavailable")
+
+    fake_genai = types.ModuleType("google.genai")
+    setattr(fake_genai, "Client", FakeClient)
+    fake_types = types.ModuleType("google.genai.types")
+    setattr(fake_types, "HttpOptions", lambda **_kwargs: _kwargs)
+    setattr(fake_types, "HttpRetryOptions", lambda **_kwargs: _kwargs)
+    setattr(fake_types, "GenerateContentConfig", lambda **_kwargs: _kwargs)
+    fake_google = types.ModuleType("google")
+    setattr(fake_google, "genai", fake_genai)
+    monkeypatch.setitem(sys.modules, "google", fake_google)
+    monkeypatch.setitem(sys.modules, "google.genai", fake_genai)
+    monkeypatch.setitem(sys.modules, "google.genai.types", fake_types)
+    monkeypatch.setenv("GEMINI_API_KEY", "test-api-key")
+    monkeypatch.setenv("GEMINI_MODEL", "test-model")
+
+    with pytest.raises(investigator.GeminiInvestigationError) as error:
+        investigator.investigate_incident(_evidence())
+
+    assert error.value.error_code == "gemini_provider_503"

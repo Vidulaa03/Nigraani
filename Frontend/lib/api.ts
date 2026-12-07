@@ -133,6 +133,11 @@ export const api = {
       `/api/incidents/investigations/${encodeURIComponent(investigationId)}`
     ),
 
+  getDetectionInvestigation: (detectionId: number) =>
+    fetchWithTimeout<IncidentInvestigation>(
+      `/api/incidents/detections/${encodeURIComponent(detectionId)}/investigation`
+    ),
+
   getNotifications: (params?: {
     limit?: number;
     offset?: number;
@@ -192,4 +197,3 @@ export const api = {
       { method: "POST" }
     ),
 };
-

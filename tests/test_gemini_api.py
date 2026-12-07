@@ -7,6 +7,13 @@ import backend.database as database
 import backend.gemini_api as gemini_api
 from backend.database import init_db, insert_detection, insert_event
 from backend.gemini_investigator import InvestigationReport
+from backend.investigation_store import (
+    create_or_get_investigation,
+    fail_interrupted_investigations,
+    get_investigation,
+    retry_investigation,
+    update_investigation,
+)
 from backend.main import app
 
 
@@ -88,7 +95,7 @@ def test_api_starts_without_token_and_persists_report_once(monkeypatch, tmp_path
     def fake_investigator(evidence):
         calls.append(evidence)
         assert "sim_label" not in json.dumps(evidence)
-        return _report(), "test-model"
+        return _report(), "fallback-model"
 
     monkeypatch.setattr(gemini_api, "investigate_incident", fake_investigator)
     client = TestClient(app)
@@ -108,6 +115,7 @@ def test_api_starts_without_token_and_persists_report_once(monkeypatch, tmp_path
     assert len(calls) == 1
     assert duplicate.json()["status"] == "completed"
     assert duplicate.json()["result"]["severity"] == "high"
+    assert duplicate.json()["model_id"] == "fallback-model"
 
     status = client.get(
         f"/api/incidents/investigations/{record['investigation_id']}",
@@ -116,6 +124,31 @@ def test_api_starts_without_token_and_persists_report_once(monkeypatch, tmp_path
     assert status.json()["result"]["incident_summary"] == (
         "One request triggered an injection detector."
     )
+
+    by_detection = client.get(
+        f"/api/incidents/detections/{detection_id}/investigation",
+    )
+    assert by_detection.status_code == 200
+    assert by_detection.json()["investigation_id"] == record["investigation_id"]
+    assert by_detection.json()["result"]["severity"] == "high"
+    assert by_detection.json()["model_id"] == "fallback-model"
+
+
+def test_interrupted_investigation_is_marked_retryable(monkeypatch, tmp_path):
+    detection_id = _setup(monkeypatch, tmp_path)
+    record, created = create_or_get_investigation(detection_id, "test-model")
+    assert created is True
+    update_investigation(record["investigation_id"], status="in_progress")
+
+    assert fail_interrupted_investigations() == 1
+    recovered = get_investigation(record["investigation_id"])
+    assert recovered is not None
+    assert recovered["status"] == "failed"
+    assert recovered["error_code"] == "investigation_interrupted"
+
+    retry, created = retry_investigation(detection_id, "test-model")
+    assert created is True
+    assert retry["status"] == "pending"
 
 
 def test_api_rejects_missing_evidence_before_provider_configuration(

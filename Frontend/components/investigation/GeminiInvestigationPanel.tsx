@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Brain, LoaderCircle, Sparkles } from "lucide-react";
-import { api } from "@/lib/api";
+import { ApiError, api } from "@/lib/api";
 import { IncidentInvestigation } from "@/lib/types";
 
 interface GeminiInvestigationPanelProps {
@@ -13,8 +13,17 @@ const wait = (milliseconds: number) =>
   new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 const investigationFailureMessage = (errorCode: string | null) => {
+  if (errorCode === "investigation_interrupted") {
+    return "A previous investigation was interrupted. Retry it to continue.";
+  }
   if (errorCode === "gemini_rate_limited") {
     return "Gemini is rate-limited. Wait a little while, then retry.";
+  }
+  if (errorCode === "gemini_provider_400" || errorCode === "gemini_provider_404") {
+    return "Gemini rejected the model or request. Check the configured model and its availability for this API key.";
+  }
+  if (errorCode === "gemini_provider_401" || errorCode === "gemini_provider_403") {
+    return "Gemini rejected the API key or project access. Check the key and model permissions in Google AI Studio.";
   }
   if (errorCode === "gemini_provider_504") {
     return "Gemini took too long to process this incident. You can retry.";
@@ -35,6 +44,32 @@ export function GeminiInvestigationPanel({
     useState<IncidentInvestigation | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    api.getDetectionInvestigation(detectionId).then(
+      (saved) => {
+        if (!cancelled) setInvestigation(saved);
+      },
+      (requestError: unknown) => {
+        if (
+          !cancelled &&
+          (!(requestError instanceof ApiError) || requestError.status !== 404)
+        ) {
+          setError(
+            requestError instanceof Error
+              ? requestError.message
+              : "Unable to load the saved investigation."
+          );
+        }
+      }
+    );
+
+    return () => {
+      cancelled = true;
+    };
+  }, [detectionId]);
 
   const startInvestigation = async () => {
     if (busy) return;
@@ -64,11 +99,17 @@ export function GeminiInvestigationPanel({
         setError("The investigation is still running; try again shortly.");
       }
     } catch (requestError: unknown) {
-      setError(
-        requestError instanceof Error
-          ? requestError.message
-          : "Unable to request the investigation."
-      );
+      if (requestError instanceof ApiError && requestError.status === 404) {
+        setError(
+          "The backend returned 404. Restart the NIGRAANI API and confirm this detection still exists."
+        );
+      } else {
+        setError(
+          requestError instanceof Error
+            ? requestError.message
+            : "Unable to request the investigation."
+        );
+      }
     } finally {
       setBusy(false);
     }

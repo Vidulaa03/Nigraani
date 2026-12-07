@@ -3,6 +3,8 @@ import functools
 import logging
 import time
 import weakref
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
 import anyio
@@ -27,6 +29,7 @@ from backend.security_logger import (
 )
 from backend.dashboard_api import router as dashboard_router
 from backend.gemini_api import router as gemini_router
+from backend.investigation_store import fail_interrupted_investigations
 from backend.metrics import HTTP_DURATION, HTTP_REQUESTS, SECURITY_EVENTS, route_label
 
 logger = logging.getLogger(__name__)
@@ -38,6 +41,12 @@ _LOGGING_THREADS = 4
 _logging_limiters: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, anyio.CapacityLimiter]" = (
     weakref.WeakKeyDictionary()
 )
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    fail_interrupted_investigations()
+    yield
 
 
 def _logging_thread_limiter() -> anyio.CapacityLimiter:
@@ -52,6 +61,7 @@ app = FastAPI(
     title="NIGRAANI",
     description="API for NIGRAANI abuse detection and monitoring",
     version="1.0.0",
+    lifespan=lifespan,
 )
 
 app.add_middleware(

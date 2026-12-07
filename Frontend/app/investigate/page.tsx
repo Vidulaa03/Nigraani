@@ -73,10 +73,10 @@ export default function InvestigateSearchPage() {
                   LLM Investigation Report
                 </h2>
                 <p className="mt-1 max-w-3xl text-xs leading-5 text-[#486966]">
-                  Open an event with the <strong className="text-[#02353C]">Trace + Report</strong> action to see its incident summary, severity, linked event IDs, evidence, possible patterns, benign explanations, uncertainty, and human-review recommendations.
+                  Open an event with the <strong className="text-[#02353C]">Trace + Report</strong> action, then generate a Gemini investigation for a saved detection using its linked event evidence.
                 </p>
                 <span className="mt-2 inline-flex items-center rounded-sm border border-[#D5EAE5] bg-[#F2FBF9] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#02353C]">
-                  Demo template · not an LLM response · enumeration and rate-spike scenarios
+                  Gemini-powered · requires GEMINI_API_KEY and GEMINI_MODEL
                 </span>
               </div>
             </div>

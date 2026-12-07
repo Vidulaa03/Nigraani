@@ -22,7 +22,6 @@ import { InvestigationReportPanel } from "./InvestigationReportPanel";
 import { ActionBadge } from "../badges/ActionBadge";
 import { SeverityBadge } from "../badges/SeverityBadge";
 import { formatDateTime } from "@/lib/utils";
-import { GeminiInvestigationPanel } from "./GeminiInvestigationPanel";
 
 interface InvestigationDetailProps {
   data: InvestigationTrail;
@@ -79,7 +78,7 @@ export function InvestigationDetail({ data }: InvestigationDetailProps) {
       {/* Top 6-stage Stepper */}
       <InvestigationStepper lifecycle={lifecycle} />
 
-      {/* LLM report prototype for supported enumeration and rate-spike incidents */}
+      {/* LLM report for saved detections */}
       <InvestigationReportPanel trail={data} />
 
       {/* Grid of Investigation Panels */}
@@ -208,7 +207,6 @@ export function InvestigationDetail({ data }: InvestigationDetailProps) {
                     </span>
                     {d.evidence}
                   </div>
-                  <GeminiInvestigationPanel detectionId={d.detection_id} />
                 </div>
               ))}
             </div>

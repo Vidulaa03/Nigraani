@@ -148,12 +148,41 @@ def get_investigation(investigation_id: str) -> dict[str, Any] | None:
     return _row_to_record(row)
 
 
+def get_investigation_for_detection(
+    detection_id: int,
+) -> dict[str, Any] | None:
+    with get_connection() as conn:
+        _ensure_table(conn)
+        row = conn.execute(
+            "SELECT * FROM investigations WHERE detection_id = ?",
+            (detection_id,),
+        ).fetchone()
+    return _row_to_record(row)
+
+
+def fail_interrupted_investigations() -> int:
+    """Mark persisted jobs from a previous API process as retryable failures."""
+    with get_connection() as conn:
+        _ensure_table(conn)
+        cursor = conn.execute(
+            """
+            UPDATE investigations
+            SET status = 'failed', result_json = NULL, completed_at = ?,
+                error_code = 'investigation_interrupted'
+            WHERE status IN ('pending', 'in_progress')
+            """,
+            (_now(),),
+        )
+        return cursor.rowcount
+
+
 def update_investigation(
     investigation_id: str,
     *,
     status: str,
     result: dict[str, Any] | None = None,
     error_code: str | None = None,
+    model_id: str | None = None,
 ) -> None:
     if status not in {"in_progress", "completed", "failed"}:
         raise ValueError("Invalid investigation status.")
@@ -169,8 +198,16 @@ def update_investigation(
         conn.execute(
             """
             UPDATE investigations
-            SET status = ?, result_json = ?, completed_at = ?, error_code = ?
+            SET status = ?, result_json = ?, completed_at = ?, error_code = ?,
+                model_id = COALESCE(?, model_id)
             WHERE investigation_id = ?
             """,
-            (status, result_json, completed_at, error_code, investigation_id),
+            (
+                status,
+                result_json,
+                completed_at,
+                error_code,
+                model_id,
+                investigation_id,
+            ),
         )

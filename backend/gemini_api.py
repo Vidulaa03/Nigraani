@@ -15,6 +15,7 @@ from backend.incident_evidence import (
 )
 from backend.investigation_store import (
     get_investigation,
+    get_investigation_for_detection,
     retry_investigation,
     update_investigation,
 )
@@ -56,17 +57,37 @@ def _public_record(record: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+@router.get(
+    "/detections/{detection_id}/investigation",
+    response_model=InvestigationResponse,
+)
+def read_detection_investigation(
+    detection_id: int,
+) -> dict[str, Any]:
+    try:
+        record = get_investigation_for_detection(detection_id)
+    except sqlite3.Error:
+        raise HTTPException(
+            status_code=503,
+            detail="Investigation storage is temporarily unavailable.",
+        ) from None
+    if record is None:
+        raise HTTPException(status_code=404, detail="Investigation not found.")
+    return _public_record(record)
+
+
 def _run_investigation(investigation_id: str, detection_id: int) -> None:
     update_investigation(investigation_id, status="in_progress")
     try:
         evidence = get_incident_evidence(detection_id)
         if evidence is None:
             raise GeminiInvestigationError("The selected detection no longer exists.")
-        report, _ = investigate_incident(evidence)
+        report, model_id = investigate_incident(evidence)
         update_investigation(
             investigation_id,
             status="completed",
             result=report.model_dump(mode="json"),
+            model_id=model_id,
         )
     except GeminiConfigurationError:
         update_investigation(
