@@ -38,7 +38,8 @@ endpoint to help identify unusual patterns and potential abuse.
 ### 3. API Traffic Telemetry and LLM Report
 
 <img width="1908" height="895" alt="image" src="https://github.com/user-attachments/assets/4463c2a3-0aa6-4178-9044-a5c558f05ad9" />
-<img width="1593" height="911" alt="image" src="https://github.com/user-attachments/assets/63523c2f-f3fb-427e-8dc2-eb675c92ec48" />
+<img width="1516" height="887" alt="image" src="https://github.com/user-attachments/assets/5f22c462-27cf-41e8-a830-8271edac78a0" />
+
 
 
 
