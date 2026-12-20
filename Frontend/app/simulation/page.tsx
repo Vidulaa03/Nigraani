@@ -6,9 +6,19 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { api } from "@/lib/api";
 import {
   PublicSimulationScenario,
+  MLBehaviorData,
+  SecurityDetection,
+  SecurityEvent,
   SimulationResult,
   SimulationScenario,
+  ThreatIntelligenceData,
 } from "@/lib/types";
+import { useOnboarding } from "@/components/onboarding/OnboardingProvider";
+import {
+  OnboardingCount,
+  OnboardingDetection,
+  OnboardingSimulationSummary,
+} from "@/components/onboarding/onboardingSteps";
 
 const PUBLIC_SCENARIOS: {
   id: PublicSimulationScenario;
@@ -43,9 +53,11 @@ const PUBLIC_SCENARIOS: {
 ];
 
 export default function SimulationPage() {
+  const onboarding = useOnboarding();
   const [token, setToken] = useState("");
   const [confirmAlerts, setConfirmAlerts] = useState(false);
   const [running, setRunning] = useState<SimulationScenario | null>(null);
+  const [collecting, setCollecting] = useState(false);
   const [result, setResult] = useState<SimulationResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -53,16 +65,29 @@ export default function SimulationPage() {
     setRunning(scenario);
     setResult(null);
     setError(null);
+    onboarding.clearSimulation();
     try {
       const response = await api.runPublicSimulation(scenario);
       setResult(response);
+      if (
+        onboarding.status === "active" &&
+        onboarding.step === "simulation-options"
+      ) {
+        setCollecting(true);
+        const summary = await collectOnboardingSummary(response, scenario);
+        onboarding.recordSimulation(summary);
+      }
     } catch (simulationError) {
-      setError(
+      const message =
         simulationError instanceof Error
           ? simulationError.message
-          : "Could not start the demo."
+          : "Could not start the demo.";
+      setError(
+        message
       );
+      onboarding.reportSimulationFailure(message);
     } finally {
+      setCollecting(false);
       setRunning(null);
     }
   };
@@ -107,16 +132,21 @@ export default function SimulationPage() {
         </section>
 
         <section className="rounded border border-[#D5EAE5] bg-white p-5">
-          <h2 className="text-sm font-bold uppercase tracking-wide text-[#02353C]">
-            Try a demo scenario
-          </h2>
-          <p className="mt-2 text-sm text-[#486966]">
-            No key is needed. These fixed scenarios send at most 15 requests to
-            this deployment. Public demos are limited to one run per minute
-            across all visitors and do not place Twilio voice calls.
-          </p>
+          <div data-onboarding-target="simulation-intro">
+            <h2 className="text-sm font-bold uppercase tracking-wide text-[#02353C]">
+              Try a demo scenario
+            </h2>
+            <p className="mt-2 text-sm text-[#486966]">
+              No key is needed. These fixed scenarios send at most 15 requests
+              to this deployment. Public demos are limited to one run per
+              minute across all visitors and do not place Twilio voice calls.
+            </p>
+          </div>
 
-          <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div
+            data-onboarding-target="simulation-options"
+            className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
+          >
             {PUBLIC_SCENARIOS.map((scenario) => {
               const isRunning = running === scenario.id;
               const disabled = running !== null;
@@ -133,7 +163,11 @@ export default function SimulationPage() {
                       {scenario.title}
                     </span>
                     <span className="text-[11px] text-[#486966]">
-                      {isRunning ? "Running…" : `${scenario.requests} requests`}
+                      {isRunning
+                        ? collecting
+                          ? "Checking results…"
+                          : "Running…"
+                        : `${scenario.requests} requests`}
                     </span>
                   </span>
                   <span className="mt-2 block text-xs text-[#486966]">
@@ -143,6 +177,12 @@ export default function SimulationPage() {
               );
             })}
           </div>
+
+          {collecting && (
+            <p role="status" className="mt-4 text-xs text-[#486966]">
+              Checking the recorded events and any findings linked to this run…
+            </p>
+          )}
 
           <details className="mt-6 border-t border-[#D5EAE5] pt-4">
             <summary className="cursor-pointer text-xs font-semibold text-[#486966]">
@@ -221,4 +261,134 @@ export default function SimulationPage() {
       </div>
     </AppLayout>
   );
+}
+
+async function collectOnboardingSummary(
+  result: SimulationResult,
+  scenario: PublicSimulationScenario
+): Promise<OnboardingSimulationSummary> {
+  let recordedEvents: SecurityEvent[] | null = null;
+  let telemetryError: string | null = null;
+  try {
+    const response = await api.getEvents({
+      ip: result.simulated_ip,
+      limit: 100,
+    });
+    const label = `public_demo_${scenario}`;
+    recordedEvents = response.events
+      .filter((event) => event.sim_label === label)
+      .slice(0, result.request_count);
+  } catch (error) {
+    telemetryError = getErrorMessage(error);
+  }
+
+  const eventIds = new Set(
+    (recordedEvents ?? []).map((event) => event.event_id)
+  );
+  let detections: OnboardingDetection[] | null = null;
+  let detectionError: string | null = null;
+  if (recordedEvents && eventIds.size > 0) {
+    const attempts = scenario === "normal" ? 1 : 6;
+    for (let attempt = 0; attempt < attempts; attempt += 1) {
+      try {
+        const response: ThreatIntelligenceData = await api.getThreats();
+        detections = response.detections
+          .filter(
+            (detection: SecurityDetection) =>
+              detection.ip === result.simulated_ip &&
+              detection.event_ids.some((eventId) => eventIds.has(eventId))
+          )
+          .map(toOnboardingDetection);
+        if (detections.length > 0 || attempt === attempts - 1) break;
+        await delay(1000);
+      } catch (error) {
+        detectionError = getErrorMessage(error);
+        break;
+      }
+    }
+  } else if (recordedEvents) {
+    detectionError = "No matching stored event IDs were available.";
+  }
+
+  let mlStatus: OnboardingSimulationSummary["mlStatus"] = "not_checked";
+  let anomalousWindows: number | null = null;
+  let peakMlScore: number | null = null;
+  if (recordedEvents && eventIds.size > 0) {
+    try {
+      const response: MLBehaviorData = await api.getML();
+      mlStatus = response.status;
+      const linkedWindows = response.windows.filter((window) =>
+        window.event_ids.some((eventId) => eventIds.has(eventId))
+      );
+      if (linkedWindows.length > 0) {
+        anomalousWindows = linkedWindows.filter(
+          (window) => window.is_anomalous
+        ).length;
+        peakMlScore = Math.max(
+          ...linkedWindows.map((window) => window.ml_score)
+        );
+      }
+    } catch {
+      mlStatus = "error";
+    }
+  } else if (recordedEvents) {
+    mlStatus = "not_checked";
+  }
+
+  return {
+    scenario: result.scenario,
+    requestCount: result.request_count,
+    simulatedIp: result.simulated_ip,
+    eventCount: recordedEvents?.length ?? null,
+    methods: countValues(recordedEvents ?? [], (event) => event.method),
+    endpoints: countValues(recordedEvents ?? [], (event) => event.endpoint),
+    statuses: countValues(recordedEvents ?? [], (event) =>
+      `HTTP ${event.status_code}`
+    ),
+    detections,
+    mlStatus,
+    anomalousWindows,
+    peakMlScore:
+      peakMlScore === null ? null : Number(peakMlScore.toFixed(1)),
+    telemetryError,
+    detectionError,
+  };
+}
+
+function countValues<T>(
+  values: T[],
+  getLabel: (value: T) => string
+): OnboardingCount[] {
+  const counts = new Map<string, number>();
+  for (const value of values) {
+    const label = getLabel(value);
+    counts.set(label, (counts.get(label) ?? 0) + 1);
+  }
+  const result: OnboardingCount[] = [];
+  counts.forEach((count, label) => result.push({ label, count }));
+  return result.sort(
+    (left, right) =>
+      right.count - left.count || left.label.localeCompare(right.label)
+  );
+}
+
+function toOnboardingDetection(
+  detection: SecurityDetection
+): OnboardingDetection {
+  return {
+    attackType: detection.attack_type,
+    severity: detection.severity,
+    severityBand: detection.severity_band,
+    riskScore: detection.risk_score ?? null,
+    riskLevel: detection.risk_level ?? null,
+    action: detection.action ?? null,
+  };
+}
+
+function getErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : "Unknown service error.";
+}
+
+function delay(milliseconds: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
 }

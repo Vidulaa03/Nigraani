@@ -132,7 +132,7 @@ export default function CallAlertsPage() {
     >
       <div className="space-y-6">
         {/* KPI Row */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
+        <div data-onboarding-target="calls-overview" className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
           <KpiCard
             title="Total Call Attempts"
             value={totalCount}
@@ -241,7 +241,7 @@ export default function CallAlertsPage() {
         </div>
 
         {/* Call History Table */}
-        <div className="bg-white border border-[#D5EAE5] rounded-[4px] overflow-hidden shadow-sm">
+        <div data-onboarding-target="calls-history-table" className="bg-white border border-[#D5EAE5] rounded-[4px] overflow-hidden shadow-sm">
           <div className="p-4 border-b border-[#D5EAE5] bg-[#F2FBF9] flex items-center justify-between">
             <div>
               <h3 className="text-xs font-bold uppercase tracking-wider text-[#02353C]">

@@ -61,7 +61,7 @@ export default function ThreatIntelligencePage() {
     >
       <div className="space-y-6">
         {/* Top KPI row */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div data-onboarding-target="threats-summary" className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <KpiCard
             title="Total Detections"
             value={summary?.total_detections}
@@ -256,7 +256,7 @@ export default function ThreatIntelligencePage() {
         </div>
 
         {/* Detections Records Table */}
-        <div className="space-y-3">
+        <div data-onboarding-target="threats-detections" className="space-y-3">
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-xs font-sans font-bold uppercase tracking-wider text-[#02353C]">

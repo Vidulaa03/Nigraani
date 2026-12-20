@@ -58,7 +58,7 @@ export default function MonitoringPage() {
     >
       <div className="space-y-6">
         {/* System Health Status Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div data-onboarding-target="monitoring-health" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           {/* Backend Status */}
           <div className="p-5 rounded-none bg-[#ffffff] border border-[#e5e0d5] flex flex-col justify-between">
             <div>
@@ -173,7 +173,7 @@ export default function MonitoringPage() {
         </div>
 
         {/* Database Rows & Pipeline Telemetry */}
-        <div className="bg-[#ffffff] border border-[#e5e0d5] rounded-none p-5">
+        <div data-onboarding-target="monitoring-inventory" className="bg-[#ffffff] border border-[#e5e0d5] rounded-none p-5">
           <h3 className="text-xs font-sans font-bold uppercase tracking-wider text-[#27251f] mb-3 flex items-center gap-2">
             <Layers className="w-4 h-4 text-amber-800" />
             Database Entity Inventory

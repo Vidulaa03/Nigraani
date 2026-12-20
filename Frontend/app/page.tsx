@@ -74,7 +74,7 @@ export default function CommandCenterPage() {
     >
       <div className="space-y-6">
         {/* Top 6 KPI Row */}
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5">
+        <div data-onboarding-target="command-kpis" className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5">
           <KpiCard
             title="API Requests"
             value={kpis?.api_requests}
@@ -151,7 +151,7 @@ export default function CommandCenterPage() {
             />
           </div>
 
-          <div>
+          <div data-onboarding-target="command-posture">
             <ThreatPostureCard posture={posture} className="h-full" />
           </div>
         </div>

@@ -212,6 +212,10 @@ still create in-app detections and notifications. The rate-spike test remains
 admin-only and requires `NIGRAANI_SIMULATION_TOKEN` plus explicit confirmation,
 because it can trigger configured voice alerts. Keep that token private.
 
+First-time visitors see an interactive product tour that uses the public
+simulation controls and actual recorded telemetry. Tour progress is saved in
+the visitor's browser; **Replay product tour** in the sidebar restarts it.
+
 ### Traffic simulation
 
 A normal-traffic simulation command previously used during development

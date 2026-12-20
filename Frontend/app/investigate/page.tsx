@@ -87,7 +87,7 @@ export default function InvestigateSearchPage() {
         </section>
 
         {/* Search & Filter Toolbar */}
-        <div className="bg-[#FFFFFF] border border-[#D5EAE5] rounded-sm p-5">
+        <div data-onboarding-target="investigation-search" className="bg-[#FFFFFF] border border-[#D5EAE5] rounded-sm p-5">
           <form
             onSubmit={handleSearchSubmit}
             className="flex flex-col md:flex-row items-center gap-3"
@@ -146,7 +146,7 @@ export default function InvestigateSearchPage() {
         </div>
 
         {/* Events Table */}
-        <div id="investigation-events" className="space-y-3">
+        <div id="investigation-events" data-onboarding-target="investigation-events" className="space-y-3">
           <EventsTable events={events} isLoading={loading} traceLabel="Trace + Report" />
           {totalCount > 100 && (
             <nav aria-label="Event result pages" className="flex items-center justify-between border-t border-[#D5EAE5] pt-3 text-xs font-sans text-[#486966]">

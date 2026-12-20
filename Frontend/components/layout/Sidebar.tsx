@@ -16,9 +16,11 @@ import {
   PhoneCall,
   Gauge,
   Play,
+  HelpCircle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SystemHealth } from "@/lib/types";
+import { useOnboarding } from "@/components/onboarding/OnboardingProvider";
 
 interface SidebarProps {
   health: SystemHealth | null;
@@ -81,6 +83,7 @@ export function Sidebar({ health, backendOnline, backendChecking = false, mobile
   const pathname = usePathname();
   const sidebarRef = useRef<HTMLElement>(null);
   const [mobileViewport, setMobileViewport] = useState(false);
+  const { restartTour } = useOnboarding();
 
   useEffect(() => {
     const media = window.matchMedia("(max-width: 767px)");
@@ -173,6 +176,17 @@ export function Sidebar({ health, backendOnline, backendChecking = false, mobile
             </Link>
           );
         })}
+        <button
+          type="button"
+          onClick={() => {
+            restartTour();
+            onNavigate?.();
+          }}
+          className="flex w-full items-center gap-3 px-3 py-2 rounded-[2px] text-xs font-sans text-[#486966] hover:text-[#02353C] hover:bg-[#F2FBF9] transition-all"
+        >
+          <HelpCircle className="w-4 h-4 shrink-0" />
+          <span className="truncate">Replay product tour</span>
+        </button>
       </nav>
 
       {/* Live System Health Section at bottom */}

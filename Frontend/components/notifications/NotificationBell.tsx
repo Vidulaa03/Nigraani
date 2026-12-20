@@ -147,6 +147,7 @@ export function NotificationBell({ onNotificationClick }: NotificationBellProps)
       {/* Bell Button */}
       <button
         onClick={() => setOpen((prev) => !prev)}
+        data-onboarding-target="alerts-notifications"
         className="relative p-2 rounded-[2px] bg-white hover:bg-[#F2FBF9] border border-[#D5EAE5] text-[#02353C] transition-colors focus:outline-none focus:ring-1 focus:ring-[#2EAF7D]"
         aria-label="Security notifications"
         title="View incident alerts"

@@ -69,7 +69,7 @@ export default function TrafficPage() {
     >
       <div className="space-y-6">
         {/* KPI Row */}
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5">
+        <div data-onboarding-target="traffic-kpis" className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5">
           <KpiCard
             title="Total Requests"
             value={summary?.request_volume}
@@ -268,7 +268,7 @@ export default function TrafficPage() {
         </div>
 
         {/* Raw Searchable Events Log */}
-        <div className="space-y-3">
+        <div data-onboarding-target="traffic-events" className="space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h3 className="text-xs font-sans font-bold uppercase tracking-wider text-[#27251f]">

@@ -131,7 +131,7 @@ export default function MultiDimensionalRateAnalysisPage() {
     >
       <div className="space-y-6">
         {/* KPI Row */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
+        <div data-onboarding-target="rate-kpis" className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
           <KpiCard
             title="Total Request Volume"
             value={traffic?.summary?.request_volume}
@@ -226,7 +226,7 @@ export default function MultiDimensionalRateAnalysisPage() {
         </div>
 
         {/* Dimension Breakdown & Filter Toolbar */}
-        <div className="bg-white border border-[#D5EAE5] rounded-[4px] p-5 shadow-sm">
+        <div data-onboarding-target="rate-dimensions" className="bg-white border border-[#D5EAE5] rounded-[4px] p-5 shadow-sm">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3 border-b border-[#D5EAE5]">
             <div>
               <h3 className="text-xs font-bold uppercase tracking-wider text-[#02353C]">

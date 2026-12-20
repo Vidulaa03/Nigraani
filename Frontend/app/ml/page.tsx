@@ -24,16 +24,20 @@ export default function MLBehaviorPage() {
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [selectedWindow, setSelectedWindow] = useState<MLWindow | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const loadData = async () => {
     try {
       const res = await api.getML();
       setData(res);
+      setLoadError(null);
       if (res.windows && res.windows.length > 0 && !selectedWindow) {
         setSelectedWindow(res.windows[0]);
       }
-    } catch {
-      // handled
+    } catch (error) {
+      setLoadError(
+        error instanceof Error ? error.message : "Could not load ML status."
+      );
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -62,7 +66,7 @@ export default function MLBehaviorPage() {
     >
       <div className="space-y-6">
         {/* Top KPI Row */}
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+        <div data-onboarding-target="ml-kpis" className="grid grid-cols-2 md:grid-cols-5 gap-4">
           <KpiCard
             title="Total ML Windows"
             value={summary?.total_windows}
@@ -101,7 +105,7 @@ export default function MLBehaviorPage() {
         </div>
 
         {/* Explainability Banner for Judges */}
-        <div className="bg-[#ffffff] border border-purple-500/30 rounded-none p-5 shadow-[0_0_25px_rgba(168,85,247,0.06)]">
+        <div data-onboarding-target="ml-method" className="bg-[#ffffff] border border-purple-500/30 rounded-none p-5 shadow-[0_0_25px_rgba(168,85,247,0.06)]">
           <div className="flex items-start gap-4">
             <div className="w-10 h-10 rounded-none bg-purple-500/10 border border-purple-500/30 flex items-center justify-center text-purple-800 shrink-0">
               <Brain className="w-5 h-5" />
@@ -115,6 +119,15 @@ export default function MLBehaviorPage() {
                 <span className="text-purple-800 font-sans">30-second sliding windows</span> per source IP and extracts{" "}
                 <span className="text-purple-800 font-sans">8 behavioral features</span>. An{" "}
                 <span className="text-[#27251f] font-sans font-semibold">Isolation Forest</span> model computes the degree of isolation in high-dimensional feature space. Windows with raw score &lt; 0 are flagged as anomalous (mapped to an ML score &gt; 50). This score is fused at a 60% weight with rule detections into the final Risk Engine.
+              </p>
+              <p className="mt-2 text-[11px] text-[#716c60]">
+                Model status:{" "}
+                <span className="font-semibold text-[#02353C]">
+                  {data?.status ?? (loadError ? "Unavailable" : "Checking")}
+                </span>
+                {data?.error || loadError
+                  ? ` — ${data?.error ?? loadError}`
+                  : ""}
               </p>
             </div>
           </div>
