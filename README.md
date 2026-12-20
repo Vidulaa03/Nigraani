@@ -204,12 +204,13 @@ run `.\run_all.bat` to start the API and analyzer in separate terminals.
 ### Deployed simulation controls
 
 The Render blueprint starts the analyzer beside the API and generates normal
-traffic for five minutes after each service start. To run a fixed demo scenario
-from the dashboard, set `NIGRAANI_SIMULATION_TOKEN` as a secret environment
-variable on the Render service, redeploy, then open **Simulation** and enter
-that token. Scenario buttons send bounded requests only to the same API
-instance. The rate-spike scenario requires confirmation because it can trigger
-a configured Twilio voice alert.
+traffic for five minutes after each service start. The **Simulation** page also
+offers fixed public demo scenarios without requiring visitors to know a secret.
+Public demos are limited to one run per minute for the service, send at most 15
+requests to the same API instance, and do not place Twilio voice calls. They can
+still create in-app detections and notifications. The rate-spike test remains
+admin-only and requires `NIGRAANI_SIMULATION_TOKEN` plus explicit confirmation,
+because it can trigger configured voice alerts. Keep that token private.
 
 ### Traffic simulation
 

@@ -4,10 +4,14 @@ import React, { useState } from "react";
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { api } from "@/lib/api";
-import { SimulationResult, SimulationScenario } from "@/lib/types";
+import {
+  PublicSimulationScenario,
+  SimulationResult,
+  SimulationScenario,
+} from "@/lib/types";
 
-const SCENARIOS: {
-  id: SimulationScenario;
+const PUBLIC_SCENARIOS: {
+  id: PublicSimulationScenario;
   title: string;
   description: string;
   requests: number;
@@ -15,14 +19,8 @@ const SCENARIOS: {
   {
     id: "normal",
     title: "Normal traffic",
-    description: "A few routine page, profile, and order requests.",
+    description: "Three routine page, profile, and order requests.",
     requests: 3,
-  },
-  {
-    id: "rate_spike",
-    title: "Rate spike",
-    description: "A bounded burst to exercise rate detection.",
-    requests: 30,
   },
   {
     id: "login_bruteforce",
@@ -51,7 +49,25 @@ export default function SimulationPage() {
   const [result, setResult] = useState<SimulationResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const startScenario = async (scenario: SimulationScenario) => {
+  const startPublicScenario = async (scenario: PublicSimulationScenario) => {
+    setRunning(scenario);
+    setResult(null);
+    setError(null);
+    try {
+      const response = await api.runPublicSimulation(scenario);
+      setResult(response);
+    } catch (simulationError) {
+      setError(
+        simulationError instanceof Error
+          ? simulationError.message
+          : "Could not start the demo."
+      );
+    } finally {
+      setRunning(null);
+    }
+  };
+
+  const startAdminScenario = async (scenario: SimulationScenario) => {
     setRunning(scenario);
     setResult(null);
     setError(null);
@@ -92,54 +108,23 @@ export default function SimulationPage() {
 
         <section className="rounded border border-[#D5EAE5] bg-white p-5">
           <h2 className="text-sm font-bold uppercase tracking-wide text-[#02353C]">
-            Run a demo scenario
+            Try a demo scenario
           </h2>
           <p className="mt-2 text-sm text-[#486966]">
-            Enter the simulation token configured in the Render environment.
-            It is sent only with your request and is not saved by this page.
+            No key is needed. These fixed scenarios send at most 15 requests to
+            this deployment. Public demos are limited to one run per minute
+            across all visitors and do not place Twilio voice calls.
           </p>
 
-          <label
-            className="mt-4 block text-xs font-semibold text-[#02353C]"
-            htmlFor="simulation-token"
-          >
-            Simulation token
-          </label>
-          <input
-            id="simulation-token"
-            type="password"
-            autoComplete="off"
-            value={token}
-            onChange={(event) => setToken(event.target.value)}
-            className="mt-1 w-full max-w-lg rounded border border-[#B8D7D1] px-3 py-2 text-sm outline-none focus:border-[#2EAF7D]"
-            placeholder="Set NIGRAANI_SIMULATION_TOKEN in Render"
-          />
-
-          <label className="mt-4 flex max-w-3xl items-start gap-2 text-xs text-amber-900">
-            <input
-              type="checkbox"
-              checked={confirmAlerts}
-              onChange={(event) => setConfirmAlerts(event.target.checked)}
-              className="mt-0.5"
-            />
-            <span>
-              I understand the rate-spike scenario may trigger a Twilio voice
-              alert if voice alerting is configured.
-            </span>
-          </label>
-
           <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {SCENARIOS.map((scenario) => {
+            {PUBLIC_SCENARIOS.map((scenario) => {
               const isRunning = running === scenario.id;
-              const disabled =
-                !token.trim() ||
-                running !== null ||
-                (scenario.id === "rate_spike" && !confirmAlerts);
+              const disabled = running !== null;
               return (
                 <button
                   key={scenario.id}
                   type="button"
-                  onClick={() => startScenario(scenario.id)}
+                  onClick={() => startPublicScenario(scenario.id)}
                   disabled={disabled}
                   className="rounded border border-[#D5EAE5] bg-[#F7FCFA] p-4 text-left transition hover:border-[#2EAF7D] disabled:cursor-not-allowed disabled:opacity-50"
                 >
@@ -158,6 +143,50 @@ export default function SimulationPage() {
               );
             })}
           </div>
+
+          <details className="mt-6 border-t border-[#D5EAE5] pt-4">
+            <summary className="cursor-pointer text-xs font-semibold text-[#486966]">
+              Admin-only rate-spike test
+            </summary>
+            <p className="mt-3 text-xs text-[#486966]">
+              This protected test may trigger a configured Twilio voice alert.
+              Keep the simulation token private.
+            </p>
+            <label
+              className="mt-4 block text-xs font-semibold text-[#02353C]"
+              htmlFor="simulation-token"
+            >
+              Simulation token
+            </label>
+            <input
+              id="simulation-token"
+              type="password"
+              autoComplete="off"
+              value={token}
+              onChange={(event) => setToken(event.target.value)}
+              className="mt-1 w-full max-w-lg rounded border border-[#B8D7D1] px-3 py-2 text-sm outline-none focus:border-[#2EAF7D]"
+              placeholder="Private Render simulation token"
+            />
+            <label className="mt-4 flex max-w-3xl items-start gap-2 text-xs text-amber-900">
+              <input
+                type="checkbox"
+                checked={confirmAlerts}
+                onChange={(event) => setConfirmAlerts(event.target.checked)}
+                className="mt-0.5"
+              />
+              <span>
+                I understand this scenario may trigger a Twilio voice alert.
+              </span>
+            </label>
+            <button
+              type="button"
+              onClick={() => startAdminScenario("rate_spike")}
+              disabled={!token.trim() || !confirmAlerts || running !== null}
+              className="mt-4 rounded border border-[#D5EAE5] bg-[#F7FCFA] px-4 py-2 text-sm font-semibold text-[#02353C] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {running === "rate_spike" ? "Running…" : "Run rate-spike test"}
+            </button>
+          </details>
 
           {error && (
             <div
@@ -185,8 +214,9 @@ export default function SimulationPage() {
 
         <p className="flex items-start gap-2 text-xs text-amber-900">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-          These controls are for your own demo deployment only. Scenarios use
-          fixed, limited requests and cannot target another host.
+          Demo requests can add events and detections to this deployment.
+          Public controls use fixed local scenarios and cannot target another
+          host.
         </p>
       </div>
     </AppLayout>

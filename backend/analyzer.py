@@ -404,6 +404,12 @@ def _alert_incident(
         notification = evaluate_and_notify_incident(alert_decision, detections, incident_id=incident_id)
     except Exception:
         logger.exception("Notification creation failed for %s", incident_id)
+    if any(
+        str(event.get("sim_label", "")).startswith("public_demo_")
+        for event in window_events
+    ):
+        logger.info("Skipping voice alert for public demo decision %s", decision_id)
+        return
     try:
         if get_last_call_for_incident(incident_id) is not None:
             return  # one call per incident; a retry or re-analysis must not call again

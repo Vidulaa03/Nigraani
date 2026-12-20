@@ -12,6 +12,7 @@ import {
   InvestigationTrail,
   MLBehaviorData,
   NotificationsResponse,
+  PublicSimulationScenario,
   SecurityEventsResponse,
   SimulationResult,
   SimulationScenario,
@@ -215,6 +216,13 @@ export const api = {
             : {}),
         },
       },
+      30000
+    ),
+
+  runPublicSimulation: (scenario: PublicSimulationScenario) =>
+    fetchWithTimeout<SimulationResult>(
+      `/api/simulation/public/${scenario}`,
+      { method: "POST" },
       30000
     ),
 };

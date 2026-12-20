@@ -324,6 +324,11 @@ export type SimulationScenario =
   | "enumeration"
   | "bola";
 
+export type PublicSimulationScenario = Exclude<
+  SimulationScenario,
+  "rate_spike"
+>;
+
 export interface SimulationResult {
   scenario: SimulationScenario;
   target: string;

@@ -81,6 +81,7 @@ def run_scenario(
     base_url: str = BASE_URL,
     *,
     fail_on_errors: bool = True,
+    sim_label: str | None = None,
 ) -> dict[str, int | str]:
     if scenario not in SCENARIO_IPS:
         raise ValueError(f"Unknown scenario: {scenario}")
@@ -98,7 +99,7 @@ def run_scenario(
                 method,
                 path,
                 ip,
-                scenario,
+                sim_label or scenario,
                 headers,
                 body,
                 base_url,
