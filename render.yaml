@@ -3,5 +3,12 @@ services:
     name: nigraani-api
     runtime: python
     buildCommand: pip install -r requirements.txt
-    startCommand: python -m uvicorn backend.main:app --host 0.0.0.0 --port $PORT
+    startCommand: bash -c 'python -m backend.analyzer & exec python -m uvicorn backend.main:app --host 0.0.0.0 --port "$PORT"'
     healthCheckPath: /
+    envVars:
+      - key: NIGRAANI_AUTO_SIMULATION
+        value: "true"
+      - key: NIGRAANI_AUTO_SIMULATION_DURATION
+        value: "300"
+      - key: NIGRAANI_SIMULATION_TOKEN
+        sync: false

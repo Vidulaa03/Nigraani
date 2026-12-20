@@ -201,6 +201,16 @@ missing, the analyzer continues with rule detection and the dashboard reports
 that ML is unavailable. Use [DEMO.md](./DEMO.md) for end-to-end scenarios and
 run `.\run_all.bat` to start the API and analyzer in separate terminals.
 
+### Deployed simulation controls
+
+The Render blueprint starts the analyzer beside the API and generates normal
+traffic for five minutes after each service start. To run a fixed demo scenario
+from the dashboard, set `NIGRAANI_SIMULATION_TOKEN` as a secret environment
+variable on the Render service, redeploy, then open **Simulation** and enter
+that token. Scenario buttons send bounded requests only to the same API
+instance. The rate-spike scenario requires confirmation because it can trigger
+a configured Twilio voice alert.
+
 ### Traffic simulation
 
 A normal-traffic simulation command previously used during development

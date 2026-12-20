@@ -28,6 +28,7 @@ import heapq
 import json
 import random
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -141,7 +142,13 @@ def build_clients(count: int, seed: int) -> list[Client]:
     return clients
 
 
-def run(base_url: str, duration: float, num_clients: int, seed: int) -> Counter:
+def run(
+    base_url: str,
+    duration: float,
+    num_clients: int,
+    seed: int,
+    stop_event: threading.Event | None = None,
+) -> Counter:
     """Run the simulation; returns a Counter of HTTP status codes sent."""
     # Pre-flight (single request from a dedicated IP; far below the 3-request window minimum).
     probe = Client("192.168.10.250", 101, "light", random.Random(0))
@@ -170,13 +177,17 @@ def run(base_url: str, duration: float, num_clients: int, seed: int) -> Counter:
     statuses: Counter = Counter()
     failures = 0
     try:
-        while heap:
+        while heap and not (stop_event and stop_event.is_set()):
             when, _, ci, steps, idx = heapq.heappop(heap)
             if when > duration:
                 break
             delay = start + when - time.monotonic()
             if delay > 0:
-                time.sleep(delay)
+                if stop_event:
+                    if stop_event.wait(delay):
+                        break
+                else:
+                    time.sleep(delay)
             client = clients[ci]
             try:
                 status = send_request(base_url, client, steps[idx])

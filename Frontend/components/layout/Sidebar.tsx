@@ -15,6 +15,7 @@ import {
   X,
   PhoneCall,
   Gauge,
+  Play,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SystemHealth } from "@/lib/types";
@@ -57,6 +58,11 @@ const NAV_ITEMS = [
     name: "API Traffic",
     href: "/traffic",
     icon: Activity,
+  },
+  {
+    name: "Simulation",
+    href: "/simulation",
+    icon: Play,
   },
   {
     name: "Investigate",

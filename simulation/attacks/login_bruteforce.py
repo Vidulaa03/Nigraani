@@ -55,6 +55,7 @@ def _send_request(
     scenario: str,
     headers: dict[str, str],
     body: dict | None,
+    base_url: str = BASE_URL,
 ) -> int:
     request_headers = {
         **headers,
@@ -63,7 +64,7 @@ def _send_request(
     }
     payload = json.dumps(body).encode("utf-8") if body is not None else None
     request = Request(
-        f"{BASE_URL}{path}",
+        f"{base_url.rstrip('/')}{path}",
         data=payload,
         headers=request_headers,
         method=method,
@@ -75,7 +76,12 @@ def _send_request(
         return error.code
 
 
-def run_scenario(scenario: str) -> None:
+def run_scenario(
+    scenario: str,
+    base_url: str = BASE_URL,
+    *,
+    fail_on_errors: bool = True,
+) -> dict[str, int | str]:
     if scenario not in SCENARIO_IPS:
         raise ValueError(f"Unknown scenario: {scenario}")
 
@@ -95,6 +101,7 @@ def run_scenario(scenario: str) -> None:
                 scenario,
                 headers,
                 body,
+                base_url,
             )
             print(f"Request {attempt}: HTTP {status_code}")
             if status_code != expected_status:
@@ -108,12 +115,19 @@ def run_scenario(scenario: str) -> None:
 
     print("Simulation summary:")
     print(f"Scenario: {scenario}")
-    print(f"Target: {BASE_URL}")
+    print(f"Target: {base_url}")
     print(f"Simulated IP: {ip}")
     print(f"Total requests: {len(requests)}")
     print(f"Unexpected responses/errors: {unexpected_responses_or_errors}")
-    if unexpected_responses_or_errors:
+    if unexpected_responses_or_errors and fail_on_errors:
         raise SystemExit(1)
+    return {
+        "scenario": scenario,
+        "target": base_url,
+        "simulated_ip": ip,
+        "request_count": len(requests),
+        "unexpected_responses_or_errors": unexpected_responses_or_errors,
+    }
 
 
 def main() -> None:

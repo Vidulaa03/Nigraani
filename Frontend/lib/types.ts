@@ -317,6 +317,21 @@ export interface VoiceConfigStatus {
   callback_configured: boolean;
 }
 
+export type SimulationScenario =
+  | "normal"
+  | "rate_spike"
+  | "login_bruteforce"
+  | "enumeration"
+  | "bola";
+
+export interface SimulationResult {
+  scenario: SimulationScenario;
+  target: string;
+  simulated_ip: string;
+  request_count: number;
+  unexpected_responses_or_errors: number;
+}
+
 export interface GeminiEvidenceObservation {
   observation: string;
   significance: string;

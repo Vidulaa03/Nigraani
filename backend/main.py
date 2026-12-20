@@ -1,11 +1,15 @@
 import asyncio
 import functools
 import logging
+import os
+import threading
 import time
 import weakref
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from urllib.error import URLError
+from urllib.request import urlopen
 
 import anyio
 from fastapi import FastAPI, Header, HTTPException, Request
@@ -31,6 +35,7 @@ from backend.dashboard_api import router as dashboard_router
 from backend.gemini_api import router as gemini_router
 from backend.investigation_store import fail_interrupted_investigations
 from backend.metrics import HTTP_DURATION, HTTP_REQUESTS, SECURITY_EVENTS, route_label
+from backend.simulation_api import router as simulation_router
 
 logger = logging.getLogger(__name__)
 
@@ -46,7 +51,64 @@ _logging_limiters: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, anyio.C
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     fail_interrupted_investigations()
-    yield
+    stop_simulation = None
+    simulation_task = None
+    if os.environ.get("NIGRAANI_AUTO_SIMULATION", "").lower() == "true":
+        stop_simulation = threading.Event()
+        simulation_task = asyncio.create_task(
+            _run_auto_normal_simulation(stop_simulation)
+        )
+    try:
+        yield
+    finally:
+        if stop_simulation:
+            stop_simulation.set()
+        if simulation_task:
+            try:
+                await asyncio.wait_for(simulation_task, timeout=12)
+            except asyncio.TimeoutError:
+                logger.warning("Automatic normal traffic simulation did not stop in time")
+
+
+async def _run_auto_normal_simulation(stop_event: threading.Event) -> None:
+    base_url = f"http://127.0.0.1:{os.environ.get('PORT', '8000')}"
+    for _ in range(15):
+        if stop_event.is_set():
+            return
+        try:
+            await asyncio.to_thread(_probe_local_api, base_url)
+            break
+        except (OSError, URLError):
+            if stop_event.wait(2):
+                return
+    else:
+        logger.error("Automatic normal traffic skipped; local API did not become ready")
+        return
+
+    from simulation.normal_traffic import run
+
+    duration = float(os.environ.get("NIGRAANI_AUTO_SIMULATION_DURATION", "300"))
+    logger.info("Starting bounded normal traffic simulation for %.0f seconds", duration)
+    try:
+        statuses = await asyncio.to_thread(
+            run,
+            base_url,
+            duration,
+            6,
+            42,
+            stop_event,
+        )
+    except SystemExit as exc:
+        logger.error("Automatic normal traffic simulation stopped: %s", exc)
+    except Exception:
+        logger.exception("Automatic normal traffic simulation failed")
+    else:
+        logger.info("Automatic normal traffic simulation finished: %s", dict(statuses))
+
+
+def _probe_local_api(base_url: str) -> None:
+    with urlopen(base_url, timeout=2) as response:
+        response.read()
 
 
 def _logging_thread_limiter() -> anyio.CapacityLimiter:
@@ -74,6 +136,7 @@ app.add_middleware(
 
 app.include_router(dashboard_router, prefix="/api/dashboard")
 app.include_router(gemini_router)
+app.include_router(simulation_router, prefix="/api/simulation")
 
 
 @app.middleware("http")
@@ -105,6 +168,7 @@ def _skip_security_logging(request: Request) -> bool:
     path = request.url.path
     if (
         path.startswith("/api/dashboard")
+        or path.startswith("/api/simulation")
         or path.startswith("/metrics")
         or path in {"/docs", "/openapi.json", "/favicon.ico"}
     ):

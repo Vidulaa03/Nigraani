@@ -13,6 +13,8 @@ import {
   MLBehaviorData,
   NotificationsResponse,
   SecurityEventsResponse,
+  SimulationResult,
+  SimulationScenario,
   SystemHealth,
   ThreatIntelligenceData,
   TrafficData,
@@ -195,5 +197,24 @@ export const api = {
     fetchWithTimeout<{ success: boolean; status: string; call_sid?: string; reason?: string }>(
       "/api/dashboard/calls/test",
       { method: "POST" }
+    ),
+
+  runSimulation: (
+    scenario: SimulationScenario,
+    token: string,
+    confirmAlerts = false
+  ) =>
+    fetchWithTimeout<SimulationResult>(
+      `/api/simulation/${scenario}`,
+      {
+        method: "POST",
+        headers: {
+          "X-Simulation-Token": token,
+          ...(confirmAlerts
+            ? { "X-Confirm-Simulation-Alerts": "true" }
+            : {}),
+        },
+      },
+      30000
     ),
 };
